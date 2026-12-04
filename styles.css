@@ -1,0 +1,87 @@
+:root {
+  --bg: #f8fafc; --fg: #0f172a; --muted: #64748b; --card: #fff; --line: #e2e8f0;
+  --accent: #4f46e5; --danger: #dc2626; --warn: #d97706; --ok: #16a34a;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #0f172a; --fg: #e2e8f0; --muted: #94a3b8; --card: #1e293b; --line: #334155;
+  --accent: #818cf8; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font: 16px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background: var(--bg); color: var(--fg);
+  max-width: 640px; margin: 0 auto;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  -webkit-tap-highlight-color: transparent; user-select: none;
+}
+input, select, button { font: inherit; color: inherit; }
+input, select {
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  padding: .65rem .75rem; min-width: 0; user-select: text;
+}
+input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1rem .5rem; }
+h1 { font-size: 1.4rem; margin: 0; }
+h2 { margin: .5rem 0 1rem; }
+h3 { margin: 0 0 .75rem; font-size: 1rem; }
+.muted { color: var(--muted); margin: 0; }
+.small { font-size: .85rem; }
+.center { text-align: center; padding: 2rem 0; }
+.hdr-actions { display: flex; gap: .5rem; align-items: center; }
+.icon-btn { font-size: 1.5rem; text-decoration: none; color: var(--fg); padding: .25rem .5rem; }
+.bar { height: 4px; background: var(--line); margin: 0 1rem; border-radius: 4px; overflow: hidden; }
+.bar > div { height: 100%; width: 0; background: var(--ok); transition: width .3s; }
+
+main { padding: 1rem; }
+.row { display: flex; gap: .5rem; align-items: center; }
+.row > * { flex: 1; }
+.row.wrap { flex-wrap: wrap; }
+.row.end { justify-content: flex-end; }
+.row.end > * { flex: 0; }
+
+.btn {
+  background: var(--accent); color: #fff; border: 0; border-radius: 10px;
+  padding: .65rem 1rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.btn.small { padding: .4rem .7rem; font-size: .85rem; }
+.btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+.btn.danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); margin-top: .75rem; width: 100%; }
+.btn:active { transform: scale(.97); }
+
+.banner {
+  background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn);
+  border-radius: 10px; padding: .6rem .8rem; margin: 0 0 1rem; font-weight: 600;
+}
+.add { display: grid; gap: .5rem; margin-bottom: 1rem; }
+
+#list { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+#list li {
+  display: flex; align-items: center; gap: .75rem; background: var(--card);
+  border: 1px solid var(--line); border-left: 4px solid var(--line);
+  border-radius: 12px; padding: .7rem .75rem;
+}
+#list li.p-high { border-left-color: var(--danger); }
+#list li.p-med { border-left-color: var(--warn); }
+#list li.p-low { border-left-color: var(--accent); }
+#list li.done { opacity: .55; }
+#list li.done .title { text-decoration: line-through; }
+#list input[type=checkbox] { width: 1.4rem; height: 1.4rem; accent-color: var(--ok); flex: none; }
+.body { flex: 1; min-width: 0; }
+.title { display: block; overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .2rem; font-size: .78rem; color: var(--muted); }
+.badge { border-radius: 99px; padding: .05rem .5rem; font-weight: 600; }
+.badge.overdue { background: var(--danger); color: #fff; }
+.badge.count { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+.li-btn { background: none; border: 0; color: var(--muted); font-size: 1.1rem; padding: .3rem; cursor: pointer; }
+
+.back { color: var(--accent); text-decoration: none; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1rem; margin-bottom: 1rem; display: grid; gap: .75rem; }
+.card label { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.card label.sw input { width: 1.3rem; height: 1.3rem; accent-color: var(--accent); }
+
+dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--fg); width: min(92vw, 420px); }
+dialog::backdrop { background: rgb(0 0 0 / .4); }
+#editForm { display: grid; gap: .6rem; }

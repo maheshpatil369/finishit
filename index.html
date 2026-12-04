@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="description" content="Finish today's tasks. Unfinished ones carry over.">
+  <title>Finish It</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1 id="date">Today</h1>
+      <p id="progress" class="muted">0/0 done</p>
+    </div>
+    <div class="hdr-actions">
+      <button id="installBtn" class="btn small" hidden>Install app</button>
+      <a href="#settings" id="settingsLink" class="icon-btn" aria-label="Settings">⚙</a>
+    </div>
+  </header>
+  <div class="bar"><div id="bar"></div></div>
+
+  <main id="today">
+    <p id="banner" class="banner" hidden></p>
+    <form id="addForm" class="add">
+      <input id="title" placeholder="What must get done today?" required maxlength="200" autocomplete="off">
+      <div class="row">
+        <input id="time" type="time" aria-label="Time (optional)">
+        <select id="priority" aria-label="Priority">
+          <option value="">No priority</option>
+          <option value="high">High</option>
+          <option value="med">Medium</option>
+          <option value="low">Low</option>
+        </select>
+        <button class="btn">Add</button>
+      </div>
+    </form>
+    <ul id="list"></ul>
+    <p id="empty" class="muted center">Nothing yet. Add what you'll finish today.</p>
+  </main>
+
+  <main id="settings" hidden>
+    <a href="#today" class="back">← Today</a>
+    <h2>Settings</h2>
+
+    <section class="card">
+      <h3>Notifications</h3>
+      <label class="sw">Enable notifications <input type="checkbox" data-key="notifications"></label>
+      <p id="permStatus" class="muted small"></p>
+      <label>Nudge interval
+        <select data-key="nudgeHours">
+          <option value="0">Off</option><option value="1">Every 1 h</option><option value="2">Every 2 h</option>
+          <option value="3">Every 3 h</option><option value="4">Every 4 h</option>
+        </select>
+      </label>
+      <label>Morning alert <input type="time" data-key="morning"></label>
+      <label>Evening alert <input type="time" data-key="evening"></label>
+      <label class="sw">Quiet hours <input type="checkbox" data-key="quietEnabled"></label>
+      <div class="row">
+        <label>From <input type="time" data-key="quietStart"></label>
+        <label>To <input type="time" data-key="quietEnd"></label>
+      </div>
+      <label class="sw">Sound <input type="checkbox" data-key="sound"></label>
+      <label class="sw">Vibration <input type="checkbox" data-key="vibrate"></label>
+      <button id="testNotif" class="btn ghost" type="button">Send test notification</button>
+    </section>
+
+    <section class="card">
+      <h3>Appearance</h3>
+      <label>Theme
+        <select data-key="theme">
+          <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="card">
+      <h3>Data</h3>
+      <div class="row wrap">
+        <button id="exportBtn" class="btn ghost" type="button">Export backup</button>
+        <button id="importBtn" class="btn ghost" type="button">Import backup</button>
+        <input id="importFile" type="file" accept="application/json,.json" hidden>
+      </div>
+      <button id="clearBtn" class="btn danger" type="button">Clear all data</button>
+    </section>
+  </main>
+
+  <dialog id="editDlg">
+    <form method="dialog" id="editForm">
+      <h3>Edit task</h3>
+      <input id="eTitle" required maxlength="200">
+      <div class="row">
+        <input id="eTime" type="time">
+        <select id="ePriority">
+          <option value="">No priority</option><option value="high">High</option>
+          <option value="med">Medium</option><option value="low">Low</option>
+        </select>
+      </div>
+      <div class="row end">
+        <button value="cancel" formnovalidate class="btn ghost">Cancel</button>
+        <button value="save" class="btn">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
