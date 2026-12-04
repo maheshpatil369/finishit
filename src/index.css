@@ -1,0 +1,58 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-brand-50: #eef2ff; --color-brand-100: #e0e7ff; --color-brand-400: #818cf8;
+  --color-brand-500: #6366f1; --color-brand-600: #4f46e5; --color-brand-700: #4338ca;
+  --animate-in: fade-up .25s ease-out both;
+}
+@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-slate-50 text-slate-900 antialiased dark:bg-[#0b1020] dark:text-slate-100; }
+  ::selection { @apply bg-brand-500/30; }
+  input, select, textarea { @apply text-sm; }
+}
+@utility card {
+  @apply rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-white/10 dark:bg-white/[0.04];
+}
+@utility input {
+  @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-white/10 dark:bg-white/5;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition active:scale-[.97] disabled:opacity-50 disabled:pointer-events-none;
+}
+@utility btn-primary {
+  @apply btn bg-brand-600 text-white shadow-sm shadow-brand-600/30 hover:bg-brand-700;
+}
+@utility btn-ghost {
+  @apply btn border border-slate-200 bg-white hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10;
+}
+@utility btn-danger {
+  @apply btn border border-red-300 text-red-600 hover:bg-red-50 dark:border-red-500/40 dark:text-red-400 dark:hover:bg-red-500/10;
+}
+@utility btn-icon {
+  @apply inline-grid size-9 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white;
+}
+@utility label {
+  @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400;
+}
+@utility muted {
+  @apply text-slate-500 dark:text-slate-400;
+}
+@utility chip {
+  @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold;
+}
+@utility table-wrap {
+  @apply overflow-auto rounded-xl border border-slate-200 dark:border-white/10;
+}
+@utility tbl {
+  @apply w-full text-sm;
+  & th { @apply sticky top-0 z-10 whitespace-nowrap bg-slate-100 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:bg-[#141a2e] dark:text-slate-400; }
+  & td { @apply border-t border-slate-100 px-3 py-2 align-top dark:border-white/5; }
+}
+.scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: rgb(148 163 184 / .4); border-radius: 9px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

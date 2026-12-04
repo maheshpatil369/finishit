@@ -4,6 +4,7 @@ let settings = { ...DEFAULT_SETTINGS };
 let reg = null;
 let installEvt = null;
 let editingId = null;
+let filter = 'all';
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const PRI = { high: 0, med: 1, low: 2, '': 3 };
@@ -40,8 +41,13 @@ function render() {
   banner.hidden = !od;
   banner.textContent = `⚠ ${od} task${od === 1 ? '' : 's'} pending from yesterday — finish these first.`;
 
-  $('#list').replaceChildren(...list.map(itemEl));
-  $('#empty').hidden = list.length > 0;
+  const shown = list.filter(t => filter === 'all' || (filter === 'done') === !!t.done);
+  $('#list').replaceChildren(...shown.map(itemEl));
+  $('#empty').hidden = shown.length > 0;
+  $('#empty').textContent = !list.length ? "Nothing yet. Add what you'll finish today."
+    : filter === 'done' ? 'Nothing finished yet.' : '🎉 All done for today!';
+  $('#clearDone').hidden = !doneN;
+  document.title = pending.length ? `(${pending.length}) Finish It` : 'Finish It';
 
   if ('setAppBadge' in navigator) {
     (pending.length ? navigator.setAppBadge(pending.length) : navigator.clearAppBadge()).catch(() => {});
@@ -74,7 +80,14 @@ function itemEl(t) {
     add('Pending from yesterday', 'badge overdue');
     add(`Carried over ×${t.carried}`, 'badge count');
   }
-  if (t.time) add('⏰ ' + t.time);
+  if (t.time) {
+    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    const diff = toMin(t.time) - nowMin;
+    add('⏰ ' + t.time);
+    if (!t.done && diff < 0) add('Late', 'badge late');
+    else if (!t.done && diff <= 60) add(diff ? `in ${diff} min` : 'now', 'badge soon');
+  }
+  if (t.snoozeUntil && !t.done) add('💤 ' + new Date(t.snoozeUntil).toTimeString().slice(0, 5));
   if (t.priority) add(PRI_LABEL[t.priority]);
   body.append(title, meta);
   body.onclick = () => openEdit(t);
@@ -84,20 +97,92 @@ function itemEl(t) {
   edit.onclick = () => openEdit(t);
   const del = document.createElement('button');
   del.className = 'li-btn'; del.textContent = '🗑'; del.setAttribute('aria-label', 'Delete');
-  del.onclick = () => { if (confirm(`Delete "${t.title}"?`)) mutate(ts => ts.splice(ts.findIndex(y => y.id === t.id), 1)); };
+  del.onclick = () => {
+    mutate(ts => { const i = ts.findIndex(y => y.id === t.id); if (i >= 0) ts.splice(i, 1); });
+    toast(`Deleted “${t.title}”`, 'Undo', () => mutate(ts => { if (!ts.some(y => y.id === t.id)) ts.push(t); }));
+  };
 
   li.append(cb, body, edit, del);
   return li;
 }
 
+/* ---------- toast ---------- */
+let toastTimer;
+function toast(msg, btn, fn) {
+  const el = $('#toast');
+  $('#toastMsg').textContent = msg;
+  $('#toastBtn').hidden = !btn;
+  $('#toastBtn').textContent = btn || '';
+  $('#toastBtn').onclick = () => { el.hidden = true; fn && fn(); };
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 5000);
+}
+
+/* ---------- smart quick-add ----------
+   "Call mom at 5pm !high" → title "Call mom", time 17:00, priority high.
+   Understands: at 5, at 5:30pm, 5pm, 17:45, @9, in 30m / in 2h, noon, tonight,
+   !high !med !low, #high, ! / !! / !!! (low/med/high). */
+function parseQuick(raw) {
+  let s = ` ${raw} `, time = '', priority = '';
+  const pm = s.match(/\s(?:[!#](high|med|medium|low)|(!{1,3}))(?=\s)/i);
+  if (pm) {
+    priority = pm[1] ? (pm[1].toLowerCase().startsWith('med') ? 'med' : pm[1].toLowerCase()) : ['low', 'med', 'high'][pm[2].length - 1];
+    s = s.replace(pm[0], ' ');
+  }
+  const rel = s.match(/\sin\s+(\d{1,3})\s*(m|mins?|minutes?|h|hrs?|hours?)(?=\s)/i);
+  if (rel) {
+    const d = new Date(Date.now() + (/^h/i.test(rel[2]) ? rel[1] * 60 : +rel[1]) * 6e4);
+    if (todayStr(d) === todayStr()) time = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    s = s.replace(rel[0], ' ');
+  } else {
+    const words = { noon: '12:00', midday: '12:00', tonight: '20:00', evening: '18:00', morning: '09:00' };
+    const w = s.match(/\s(?:at\s+|this\s+)?(noon|midday|tonight|evening|morning)(?=\s)/i);
+    const pats = [/\s(?:at\s+|@\s*)(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?(?=\s)/i,
+                  /\s(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)(?=\s)/i,
+                  /\s(\d{1,2}):(\d{2})()(?=\s)/];
+    for (const re of pats) {
+      const m = s.match(re);
+      if (!m) continue;
+      let h = +m[1]; const mi = +(m[2] || 0); const ap = (m[3] || '').toLowerCase();
+      if (ap === 'pm' && h < 12) h += 12;
+      if (ap === 'am' && h === 12) h = 0;
+      // "at 3" with no am/pm: pick the next upcoming occurrence today.
+      if (!ap && h >= 1 && h < 12 && !m[0].includes(':')) {
+        const now = new Date().getHours() * 60 + new Date().getMinutes();
+        if (h * 60 + mi <= now && (h + 12) * 60 + mi > now) h += 12;
+      }
+      if (h < 24 && mi < 60) { time = pad(h) + ':' + pad(mi); s = s.replace(m[0], ' '); }
+      break;
+    }
+    if (!time && w) { time = words[w[1].toLowerCase()]; s = s.replace(w[0], ' '); }
+  }
+  const title = s.replace(/\s+/g, ' ').trim();
+  return { title: title || raw.trim(), time, priority };
+}
+
+$('#title').addEventListener('input', () => {
+  const v = $('#title').value.trim();
+  const p = parseQuick(v);
+  const bits = [p.time && '⏰ ' + p.time, p.priority && PRI_LABEL[p.priority]].filter(Boolean);
+  $('#hint').textContent = v && bits.length ? `→ “${p.title}” · ${bits.join(' · ')}`
+    : 'Tip: type “at 5pm”, “in 30m”, “!high” / “!!” — press N to add from anywhere.';
+});
+
 /* ---------- add / edit ---------- */
-$('#addForm').onsubmit = e => {
+$('#addForm').onsubmit = async e => {
   e.preventDefault();
-  const title = $('#title').value.trim();
-  if (!title) return;
-  const t = { id: uid(), title, time: $('#time').value || '', priority: $('#priority').value,
-    date: todayStr(), done: false, carried: 0, created: Date.now(), notified: false, snoozeUntil: null };
+  const raw = $('#title').value.trim();
+  if (!raw) return;
+  const p = parseQuick(raw);
+  const title = p.title;
+  if (tasks.some(x => x.date === todayStr() && !x.done && x.title.toLowerCase() === title.toLowerCase())
+      && !confirm(`“${title}” is already on today's list. Add it again?`)) return;
+  if (settings.notifications && 'Notification' in window && Notification.permission === 'default' && ($('#time').value || p.time)) askPermission();
+  const t = { id: uid(), title, time: $('#time').value || p.time, priority: $('#priority').value || p.priority,
+    date: todayStr(), done: false, carried: 0, created: Date.now(), notified: false, preNotified: false, overdueNotified: false, snoozeUntil: null };
   $('#addForm').reset();
+  $('#title').dispatchEvent(new Event('input'));
   $('#title').focus();
   mutate(ts => ts.push(t));
 };
@@ -117,10 +202,30 @@ $('#editDlg').onclose = () => {
   mutate(ts => {
     const x = ts.find(y => y.id === id);
     if (!x) return;
-    if (x.time !== $('#eTime').value) { x.notified = false; x.snoozeUntil = null; }
+    if (x.time !== $('#eTime').value) { x.notified = x.preNotified = x.overdueNotified = false; x.snoozeUntil = null; }
     x.title = title; x.time = $('#eTime').value; x.priority = $('#ePriority').value;
   });
 };
+
+/* ---------- filters / bulk ---------- */
+document.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => {
+  filter = b.dataset.filter;
+  document.querySelectorAll('[data-filter]').forEach(x => x.classList.toggle('on', x === b));
+  render();
+});
+$('#clearDone').onclick = () => {
+  const today = todayStr();
+  const removed = tasks.filter(t => t.date === today && t.done);
+  mutate(ts => { for (let i = ts.length - 1; i >= 0; i--) if (ts[i].date === today && ts[i].done) ts.splice(i, 1); });
+  toast(`Cleared ${removed.length} done`, 'Undo', () => mutate(ts => { ts.push(...removed.filter(r => !ts.some(y => y.id === r.id))); }));
+};
+
+/* ---------- keyboard ---------- */
+addEventListener('keydown', e => {
+  if (e.target.closest('input, select, textarea, dialog') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'n' || e.key === '/') { e.preventDefault(); location.hash = '#today'; $('#title').focus(); }
+  if (e.key === ',') location.hash = '#settings';
+});
 
 /* ---------- routing ---------- */
 function route() {
@@ -158,7 +263,7 @@ function fillSettings() {
 
 document.querySelectorAll('[data-key]').forEach(el => el.addEventListener('change', async () => {
   const k = el.dataset.key;
-  settings[k] = el.type === 'checkbox' ? el.checked : k === 'nudgeHours' ? Number(el.value) : el.value;
+  settings[k] = el.type === 'checkbox' ? el.checked : (k === 'nudgeHours' || k === 'leadMinutes') ? Number(el.value) : el.value;
   await kvSet('settings', settings);
   if (k === 'theme') applyTheme();
   if (k === 'nudgeHours') await kvUpdate('meta', {}, m => ({ ...m, nextNudge: null }));
@@ -203,7 +308,7 @@ $('#importFile').onchange = async e => {
     const clean = d.tasks.filter(t => t && typeof t.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.date))
       .map(t => ({ id: String(t.id || uid()), title: t.title.slice(0, 200), time: t.time || '', priority: PRI_LABEL[t.priority] ? t.priority : '',
         date: t.date, done: !!t.done, doneAt: t.doneAt || null, carried: Number(t.carried) || 0,
-        created: Number(t.created) || Date.now(), notified: !!t.notified, snoozeUntil: null }));
+        created: Number(t.created) || Date.now(), notified: !!t.notified, preNotified: !!t.notified, overdueNotified: false, snoozeUntil: null }));
     if (!confirm(`Replace current data with ${clean.length} tasks from backup?`)) return;
     await kvSet('tasks', clean);
     settings = { ...DEFAULT_SETTINGS, ...(d.settings || {}) };

@@ -1,6 +1,6 @@
 importScripts('db.js');
 
-const CACHE = 'finishit-v1';
+const CACHE = 'finishit-v2';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.js', 'db.js', 'manifest.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/icon.svg',
