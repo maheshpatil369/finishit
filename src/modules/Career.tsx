@@ -1,3 +1,4 @@
+import CareerPlan from './CareerPlan';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Plus, ExternalLink, Briefcase, Target, Route, Download } from 'lucide-react';
@@ -35,7 +36,7 @@ export default function Career() {
   const roadmap = useLiveQuery(() => db.roadmap.toArray(), []) ?? [];
   const jobs = useLiveQuery(() => db.jobs.toArray(), []) ?? [];
   const goals = useLiveQuery(() => db.goals.toArray(), []) ?? [];
-  const [tab, setTab] = useState<'roadmap' | 'jobs' | 'goals'>('roadmap');
+  const [tab, setTab] = useState<'plan' | 'roadmap' | 'jobs' | 'goals'>('plan');
   const [track, setTrack] = useState('');
   const [q, setQ] = useState('');
   const [jobStatus, setJobStatus] = useState('');
@@ -65,16 +66,17 @@ export default function Career() {
       <PageHeader title="Developer Career" subtitle="Roadmap → skills → projects → applications → offer"
         actions={<>
           <button className="btn-ghost" onClick={() => exportRowsToFile(`career-${today()}.xlsx`, [{ name: 'Roadmap', rows: roadmap as never }, { name: 'Jobs', rows: jobs as never }, { name: 'Goals', rows: goals as never }])}><Download size={16} />Export</button>
-          <button className="btn-primary" onClick={() => tab === 'roadmap' ? setRm({ id: uid(), track: track || 'Skills', title: '', detail: '', month: '', status: 'Not started', percent: 0, proof: '', notes: '', order: roadmap.length })
+          <button className="btn-primary" onClick={() => tab === 'roadmap' || tab === 'plan' ? setRm({ id: uid(), track: track || 'Skills', title: '', detail: '', month: '', status: 'Not started', percent: 0, proof: '', notes: '', order: roadmap.length })
             : tab === 'jobs' ? setJob({ id: uid(), company: '', role: '', link: '', location: '', category: '', priority: '', status: 'Not started', appliedOn: '', followUp: '', interviewDate: '', notes: '', skills: '' })
               : setGoal({ id: uid(), title: '', category: 'Career', targetDate: '', progress: 0, notes: '', important: true, created: Date.now() })}><Plus size={16} />Add</button>
         </>} />
 
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <Tabs value={tab} onChange={v => { setTab(v); setQ(''); }} tabs={[{ value: 'roadmap', label: `Roadmap · ${overall}%` }, { value: 'jobs', label: `Jobs (${jobs.length})` }, { value: 'goals', label: `Goals (${goals.length})` }]} />
-        {tab !== 'goals' && <SearchBox value={q} onChange={setQ} />}
+        <Tabs value={tab} onChange={v => { setTab(v); setQ(''); }} tabs={[{ value: 'plan', label: 'My plan' }, { value: 'roadmap', label: `Skills · ${overall}%` }, { value: 'jobs', label: `Jobs (${jobs.length})` }, { value: 'goals', label: `Goals (${goals.length})` }]} />
+        {(tab === 'roadmap' || tab === 'jobs') && <SearchBox value={q} onChange={setQ} />}
       </div>
 
+      {tab === 'plan' && <CareerPlan />}
       {tab === 'roadmap' && (<>
         <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
           {tracks.map(([t, items]) => (

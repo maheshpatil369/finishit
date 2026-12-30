@@ -1,6 +1,6 @@
 /* App boot: theme, first-run seeding from /source, service worker, scheduler, sync. */
 import { registerSW } from 'virtual:pwa-register';
-import { getSettings, getMeta, setMeta } from './db';
+import { db, getSettings, getMeta, setMeta } from './db';
 import { runChecks, carryOver, type Show } from './notify';
 import { scheduleAutoSync, isDirty } from './backup';
 
@@ -16,10 +16,19 @@ export let updateSW: ((reload?: boolean) => Promise<void>) | undefined;
 export const updateListeners = new Set<() => void>();
 
 export async function seedIfNeeded() {
-  if (await getMeta('seeded', false)) return null;
-  const { importSourceFiles } = await import('./importer');
-  const res = await importSourceFiles(false);
-  await setMeta('seeded', Date.now());
+  // Import any bundled /source file this device hasn't seen yet (new workbooks get picked up on update).
+  const { sourceFiles, importWorkbook } = await import('./importer');
+  let done = await getMeta<string[] | null>('seededFiles', null);
+  if (!done) done = (await getMeta('seeded', false)) ? (await db.datasets.toArray()).map(d => d.fileName) : [];
+  const todo = sourceFiles().filter(f => !done!.includes(f.name));
+  if (!todo.length) { await setMeta('seededFiles', done); return null; }
+  const res = [];
+  for (const f of todo) {
+    const buf = await (await fetch(f.url)).arrayBuffer();
+    res.push({ file: f.name, result: await importWorkbook(f.name, buf, { overwrite: false }) });
+    done.push(f.name);
+  }
+  await setMeta('seededFiles', done); await setMeta('seeded', Date.now());
   return res;
 }
 

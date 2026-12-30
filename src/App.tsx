@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, ListChecks, Code2, Briefcase, Landmark, CalendarDays, NotebookPen, FlaskConical, Sheet, BarChart3, Settings as Cog, Menu, X, Sun, Moon, WifiOff, Download, RefreshCw } from 'lucide-react';
+import { LayoutDashboard, ListChecks, Code2, Briefcase, Landmark, CalendarDays, NotebookPen, FlaskConical, Sheet, BarChart3, Settings as Cog, GraduationCap, Menu, X, Sun, Moon, WifiOff, Download, RefreshCw } from 'lucide-react';
 import { useSettings, useOnline } from './lib/hooks';
 import { applyTheme, seedIfNeeded, startRuntime, updateListeners, updateSW, requestPersistence } from './lib/runtime';
 import { cx, useToast } from './components/ui';
+import QuickAdd from './components/QuickAdd';
 
 const Dashboard = lazy(() => import('./modules/Dashboard'));
+const Study = lazy(() => import('./modules/Study'));
 const Tasks = lazy(() => import('./modules/Tasks'));
 const Dsa = lazy(() => import('./modules/Dsa'));
 const Career = lazy(() => import('./modules/Career'));
@@ -19,6 +21,7 @@ const Settings = lazy(() => import('./modules/Settings'));
 
 export const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, el: <Dashboard /> },
+  { to: '/study', label: 'Study Plan', icon: GraduationCap, el: <Study /> },
   { to: '/tasks', label: 'Tasks', icon: ListChecks, el: <Tasks /> },
   { to: '/dsa', label: 'DSA Coach', icon: Code2, el: <Dsa /> },
   { to: '/career', label: 'Career', icon: Briefcase, el: <Career /> },
@@ -30,7 +33,7 @@ export const NAV = [
   { to: '/analytics', label: 'Analytics', icon: BarChart3, el: <Analytics /> },
   { to: '/settings', label: 'Settings', icon: Cog, el: <Settings /> },
 ];
-const MOBILE = ['/', '/tasks', '/dsa', '/exams'];
+const MOBILE = ['/', '/study', '/calendar', '/career'];
 
 type BIP = Event & { prompt: () => Promise<void>; userChoice: Promise<unknown> };
 
@@ -116,11 +119,13 @@ export default function App() {
         </Suspense>
       </main>
 
+      <QuickAdd />
+
       {/* Bottom nav (mobile/tablet) */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl dark:border-white/10 dark:bg-[#0d1328]/90 lg:hidden">
         <div className="mx-auto grid max-w-lg grid-cols-5">
-          {NAV.filter(n => MOBILE.includes(n.to)).map(n => <BottomLink key={n.to} to={n.to} label={n.label.split(' ')[0]} icon={<n.icon size={20} />} />)}
-          <button onClick={() => setDrawer(true)} className="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-slate-500"><Menu size={20} />More</button>
+          {NAV.filter(n => MOBILE.includes(n.to)).map(n => <BottomLink key={n.to} to={n.to} label={n.to === '/' ? 'Home' : n.label.split(' ')[0]} icon={<n.icon size={20} />} />)}
+          <button onClick={() => setDrawer(true)} className="flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-slate-500"><Menu size={22} />More</button>
         </div>
       </nav>
     </div>
@@ -129,7 +134,7 @@ export default function App() {
 
 function BottomLink({ to, label, icon }: { to: string; label: string; icon: ReactNode }) {
   return (
-    <NavLink to={to} end className={({ isActive }) => cx('flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition', isActive ? 'text-brand-600 dark:text-brand-400' : 'text-slate-500')}>
+    <NavLink to={to} end className={({ isActive }) => cx('flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition', isActive ? 'text-brand-600 dark:text-brand-400' : 'text-slate-500')}>
       {icon}{label}
     </NavLink>
   );

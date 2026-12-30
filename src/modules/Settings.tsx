@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { User, Bell, Palette, Database, Cloud, GitBranch, Keyboard, Download, Upload, RefreshCw, Trash2, ShieldCheck, ExternalLink, Send, HardDrive, Target, FileSpreadsheet } from 'lucide-react';
+import { User, Bell, Palette, Database, Cloud, GitBranch, Keyboard, Download, Upload, RefreshCw, Trash2, ShieldCheck, ExternalLink, Send, HardDrive, Target, FileSpreadsheet, Server, LogOut } from 'lucide-react';
 import { db, TABLES, DEFAULT_SETTINGS, type Settings as S, type TableName } from '../lib/db';
 import { useSettings, useOnline } from '../lib/hooks';
 import { downloadBackup, validateBackup, restoreBackup, pushToGist, pullFromGist, makeBackup } from '../lib/backup';
 import { importSourceFiles, sourceFiles, exportRowsToFile } from '../lib/importer';
 import { askNotificationPermission, registerPeriodicSync, requestPersistence, pageShow, updateSW, swReg } from '../lib/runtime';
 import { runChecks } from '../lib/notify';
+import { serverLogin, serverLogout, syncNow, serverHealth, serverStats, resetSyncState } from '../lib/serverSync';
 import { setMeta } from '../lib/db';
 import { today } from '../lib/dates';
 import { Badge, PageHeader, cx, useToast } from '../components/ui';
@@ -14,10 +15,10 @@ import { Badge, PageHeader, cx, useToast } from '../components/ui';
 const SECTIONS = [
   { id: 'profile', label: 'Profile & eligibility', icon: User }, { id: 'targets', label: 'Daily targets', icon: Target },
   { id: 'notifications', label: 'Notifications', icon: Bell }, { id: 'appearance', label: 'Appearance', icon: Palette },
-  { id: 'data', label: 'Data & backup', icon: Database }, { id: 'sync', label: 'Cloud sync', icon: Cloud },
+  { id: 'data', label: 'Data & backup', icon: Database }, { id: 'server', label: 'Server sync', icon: Server }, { id: 'sync', label: 'Gist backup', icon: Cloud },
   { id: 'about', label: 'Version & commits', icon: GitBranch }, { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard },
 ];
-const TABLE_LABEL: Record<TableName, string> = { tasks: 'Tasks', dsa: 'DSA problems', dsaTopics: 'DSA topics', roadmap: 'Roadmap items', jobs: 'Jobs', exams: 'Govt exams', events: 'Calendar events', notes: 'Notes', research: 'Research', goals: 'Goals', habits: 'Habit logs', datasets: 'Excel datasets' };
+const TABLE_LABEL: Record<TableName, string> = { tasks: 'Tasks', dsa: 'DSA problems', dsaTopics: 'DSA topics', roadmap: 'Roadmap items', jobs: 'Jobs', exams: 'Govt exams', events: 'Calendar events', notes: 'Notes', research: 'Research', goals: 'Goals', habits: 'Habit logs', study: '2027 study plan', datasets: 'Excel datasets' };
 
 function Section({ id, title, icon, children, desc }: { id: string; title: string; icon: ReactNode; children: ReactNode; desc?: string }) {
   return (
@@ -178,7 +179,9 @@ export default function Settings() {
             }}><Trash2 size={16} />Factory reset</button>
           </Section>
 
-          <Section id="sync" title="Cloud sync (optional)" icon={<Cloud size={20} />} desc="Backs up to a private GitHub Gist and pushes automatically when you’re back online after offline edits. The token is stored only on this device and is never included in backups.">
+          <ServerSync s={s} set={set} online={online} />
+
+          <Section id="sync" title="Gist backup (optional)" icon={<Cloud size={20} />} desc="Backs up to a private GitHub Gist and pushes automatically when you’re back online after offline edits. The token is stored only on this device and is never included in backups.">
             <div className="grid gap-3 sm:grid-cols-2">
               <label><span className="label">GitHub token (gist scope)</span><input type="password" autoComplete="off" className="input" value={s.gistToken} onChange={e => set({ gistToken: e.target.value.trim() })} placeholder="github_pat_…" /></label>
               <label><span className="label">Gist ID</span><input className="input" value={s.gistId} onChange={e => set({ gistId: e.target.value.trim() })} placeholder="Created on first push" /></label>
@@ -229,5 +232,42 @@ export default function Settings() {
         </div>
       </div>
     </div>
+  );
+}
+
+function ServerSync({ s, set, online }: { s: S; set: (p: Partial<S>) => Promise<S>; online: boolean }) {
+  const toast = useToast();
+  const [url, setUrl] = useState(s.serverUrl);
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [health, setHealth] = useState('');
+  const [stats, setStats] = useState<{ tables: { tbl: string; n: number }[]; size: string } | null>(null);
+  const run = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); } catch (e) { toast((e as Error).message, { tone: 'err' }); } setBusy(false); };
+  const signedIn = !!s.serverToken;
+  return (
+    <Section id="server" title="Server sync (PostgreSQL)" icon={<Server size={20} />} desc="Keeps phone and laptop in sync through your Railway server. Works offline: changes are saved on the device and sync when the internet returns.">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label><span className="label">Server URL</span><input className="input" value={url} onChange={e => setUrl(e.target.value)} onBlur={() => set({ serverUrl: url.trim() })} placeholder="Leave empty when the app is opened from your Railway URL" /></label>
+        {!signedIn && <label><span className="label">App password</span><input type="password" className="input" value={pw} onChange={e => setPw(e.target.value)} placeholder="APP_PASSWORD from Railway" autoComplete="current-password" /></label>}
+      </div>
+      <Row label="Status" hint={signedIn ? (s.lastServerSync ? `Signed in · last sync ${new Date(s.lastServerSync).toLocaleString()}` : 'Signed in · not synced yet') : 'Not signed in'}>
+        <button className="btn-ghost" disabled={!online || busy} onClick={() => run(async () => { const h = await serverHealth(url.trim()); setHealth(h.ok ? 'Server and database are up ✓' : 'Database down'); })}>Test connection</button>
+        {!signedIn
+          ? <button className="btn-primary" disabled={!pw || !online || busy} onClick={() => run(async () => { await serverLogin(url, pw); setPw(''); const r = await syncNow(); toast(`Signed in · pulled ${r.pulled}, pushed ${r.pushed}`); })}>Sign in & sync</button>
+          : <>
+              <button className="btn-primary" disabled={!online || busy} onClick={() => run(async () => { const r = await syncNow(); toast(`Synced · pulled ${r.pulled}, pushed ${r.pushed}${r.conflictsKeptLocal ? `, kept ${r.conflictsKeptLocal} local edits` : ''}`); })}><RefreshCw size={16} className={busy ? 'animate-spin' : ''} />Sync now</button>
+              <button className="btn-ghost" onClick={() => run(async () => { await serverLogout(); toast('Signed out on this device'); })}><LogOut size={16} />Sign out</button>
+            </>}
+      </Row>
+      {health && <p className="text-sm text-emerald-600">{health}</p>}
+      {signedIn && <>
+        <Row label="Auto-sync" hint="Every few minutes, when the app opens, and when you come back online"><Toggle label="Auto-sync" on={s.serverAutoSync} onChange={v => set({ serverAutoSync: v })} /></Row>
+        <Row label="Server data" hint={stats ? `${stats.tables.reduce((a, t) => a + t.n, 0)} records · ${stats.size}` : 'What is stored in PostgreSQL'}>
+          <button className="btn-ghost" disabled={!online || busy} onClick={() => run(async () => setStats(await serverStats()))}>Show</button>
+          <button className="btn-ghost" onClick={() => run(async () => { await resetSyncState(); const r = await syncNow(); toast(`Full re-sync · pulled ${r.pulled}, pushed ${r.pushed}`); })}>Full re-sync</button>
+        </Row>
+        {stats && <div className="flex flex-wrap gap-1">{stats.tables.map(t => <Badge key={t.tbl}>{t.tbl}: {t.n}</Badge>)}</div>}
+      </>}
+    </Section>
   );
 }

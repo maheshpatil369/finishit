@@ -45,7 +45,7 @@ export interface Exam extends Src {
 
 export interface CalEvent extends Src {
   id: string; title: string; date: string; time: string; endTime: string;
-  kind: 'event' | 'study' | 'exam' | 'deadline' | 'personal' | 'reminder';
+  kind: 'event' | 'study' | 'exam' | 'deadline' | 'personal' | 'reminder' | 'holiday';
   notes: string; done: boolean; remind: number; // minutes before (-1 = none)
   notified: boolean; repeat: 'none' | 'daily' | 'weekly' | 'monthly';
 }
@@ -75,6 +75,25 @@ export interface Dataset {
   sheets: { name: string; columns: string[]; rows: Record<string, unknown>[] }[];
 }
 
+/** 2027 study planner: one table, rows distinguished by `kind`. */
+export type StudyKind = 'day' | 'challenge' | 'lesson' | 'mock' | 'block';
+export interface StudyItem extends Src {
+  id: string; kind: StudyKind; date: string; title: string; order: number;
+  // day: plan for the date
+  dayType?: string; phase?: string; dsa?: string; apt?: string; college?: string;
+  plan?: { dsa: number; apt: number; college: number };
+  actual?: { dsa: number; apt: number; college: number };
+  focus?: number; slept?: boolean; remarks?: string;
+  // challenge
+  learn?: string; problems?: { name: string; url: string; stretch?: boolean; done?: boolean }[]; target?: number; hours?: number;
+  confidence?: number; resolveOn?: string; notes?: string;
+  // lesson / mock
+  section?: string; cover?: string; questions?: number; attempted?: number; correct?: number; score?: number; outOf?: number; minutes?: number;
+  // block (timetable)
+  start?: string; end?: string; type?: string;
+  done?: boolean;
+}
+
 export interface KV { key: string; value: unknown }
 
 /* ---------------- Database ---------------- */
@@ -91,6 +110,7 @@ class LifeDB extends Dexie {
   goals!: Table<Goal, string>;
   habits!: Table<HabitLog, string>;
   datasets!: Table<Dataset, string>;
+  study!: Table<StudyItem, string>;
   kv!: Table<KV, string>;
 
   constructor() {
@@ -110,10 +130,11 @@ class LifeDB extends Dexie {
       datasets: 'id, updated',
       kv: 'key',
     });
+    this.version(2).stores({ study: 'id, kind, date, source' });
   }
 }
 export const db = new LifeDB();
-export const TABLES = ['tasks', 'dsa', 'dsaTopics', 'roadmap', 'jobs', 'exams', 'events', 'notes', 'research', 'goals', 'habits', 'datasets'] as const;
+export const TABLES = ['tasks', 'dsa', 'dsaTopics', 'roadmap', 'jobs', 'exams', 'events', 'notes', 'research', 'goals', 'habits', 'study', 'datasets'] as const;
 export type TableName = typeof TABLES[number];
 
 /* ---------------- Settings / profile ---------------- */

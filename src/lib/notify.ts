@@ -97,12 +97,30 @@ export async function runChecks(show: Show) {
     if (rev.length) await once(`dsa-rev:${t}`, () => show(`🔁 ${rev.length} DSA problem${rev.length === 1 ? '' : 's'} to revise`, { ...base, body: bullets(rev.map(p => p.name)), tag: 'dsa-rev', data: { url: '#/dsa' } }));
   }
 
+  // ---- 2027 study plan: study-block starts + evening log reminder ----
+  const plan = await db.study.get(`study:day:${t}`);
+  if (plan) {
+    const wd = new Date().getDay();
+    const type = /holiday|leave/i.test(plan.dayType || '') ? 'Holiday' : /weekend/i.test(plan.dayType || '') || wd === 0 || wd === 6 ? 'Weekend' : 'Internship';
+    const blocks = (await db.study.where('kind').equals('block').toArray()).filter(b => b.dayType === type && b.type === 'Study');
+    for (const b of blocks) {
+      const start = toMin(b.start!);
+      if (min >= start && min < start + 20) {
+        const what = /dsa/i.test(b.title) && plan.dsa ? plan.dsa : /aptitude/i.test(b.title) && plan.apt ? plan.apt : plan.college || plan.dsa || plan.apt || '';
+        await once(`study:${b.id}:${t}`, () => show(`📚 ${b.title}`, { ...base, body: `${b.start}–${b.end}${what ? '\n' + what : ''}`, tag: 'study-block', data: { url: '#/study' } }));
+      }
+    }
+    const act = (plan.actual?.dsa || 0) + (plan.actual?.apt || 0) + (plan.actual?.college || 0);
+    if (min >= toMin('22:15') && act === 0) await once(`study-log:${t}`, () => show('📝 Log today’s study hours', { ...base, body: 'Takes 10 seconds and keeps your streak and weekly score accurate.', tag: 'study-log', data: { url: '#/study' } }));
+  }
+
   // ---- Morning brief ----
   if (min >= toMin(s.morning)) await once(`morning:${t}`, async () => {
     const urgent = (await db.exams.toArray()).filter(e => { const d = daysLeft(e.lastDate); return d !== null && d >= 0 && d <= 7 && !e.applied; });
     const lines = [
       tasks.length ? `${tasks.length} task${tasks.length === 1 ? '' : 's'} today${tasks.some(x => x.carried) ? ` (${tasks.filter(x => x.carried).length} carried over)` : ''}` : 'No tasks yet — plan your day',
       `DSA target: ${s.dsaDailyTarget} problems`,
+      ...(plan ? [`📚 ${[plan.dsa, plan.apt, plan.college].filter(Boolean).join(' · ')} (${(plan.plan?.dsa || 0) + (plan.plan?.apt || 0) + (plan.plan?.college || 0)} h)`] : []),
       ...urgent.map(e => `🚨 ${e.name} closes ${e.lastDate}`),
     ];
     await show('☀️ Good morning — today’s plan', { ...base, body: lines.join('\n'), tag: 'morning', data: { url: '#/' } });

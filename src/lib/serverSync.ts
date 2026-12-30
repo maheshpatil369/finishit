@@ -54,10 +54,14 @@ async function deviceId() {
 }
 
 let running: Promise<SyncResult> | null = null;
+let queued: Promise<SyncResult> | null = null;
 export interface SyncResult { pulled: number; pushed: number; conflictsKeptLocal: number }
+/* If a sync is already in flight, queue exactly one more run after it so the
+   caller always gets a sync that started after their request. */
 export function syncNow(): Promise<SyncResult> {
-  if (!running) running = doSync().finally(() => { running = null; });
-  return running;
+  if (!running) { running = doSync().finally(() => { running = null; }); return running; }
+  if (!queued) queued = running.catch(() => undefined).then(() => { queued = null; return syncNow(); });
+  return queued;
 }
 
 async function doSync(): Promise<SyncResult> {
@@ -81,6 +85,7 @@ async function doSync(): Promise<SyncResult> {
       }
       if (!(TABLES as readonly string[]).includes(c.tbl)) continue;
       const table = db.table(c.tbl);
+      if (!c.deleted && hashes[k] && hash(c.data) === hashes[k]) continue; // our own push echoed back
       const local = await table.get(c.id);
       if (local && hashes[k] && hash(local) !== hashes[k]) { res.conflictsKeptLocal++; continue; } // edited locally too
       if (c.deleted) { if (local) await table.delete(c.id); delete hashes[k]; }

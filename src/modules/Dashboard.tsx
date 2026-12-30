@@ -12,6 +12,8 @@ import { quoteOfDay, greeting, smartMessage } from '../lib/motivation';
 import { parseQuick } from '../lib/quickadd';
 import { useSettings, useTick } from '../lib/hooks';
 import { newTask, TaskRow } from './Tasks';
+import { currentWeekFocus } from './CareerPlan';
+import { panchang, festivalsOn } from '../lib/panchang';
 import { Badge, Card, Empty, Progress, Ring, Stat, useToast, type Tone } from '../components/ui';
 
 export default function Dashboard() {
@@ -21,6 +23,7 @@ export default function Dashboard() {
   const t = today();
   const tasks = useLiveQuery(() => db.tasks.toArray(), []) ?? [];
   const dsa = useLiveQuery(() => db.dsa.toArray(), []) ?? [];
+  const studyDay = useLiveQuery(async () => (await db.study.get(`study:day:${today()}`)) ?? (await db.study.where('kind').equals('day').first()) ?? null, []);
   const exams = useLiveQuery(() => db.exams.toArray(), []) ?? [];
   const goals = useLiveQuery(() => db.goals.toArray(), []) ?? [];
   const roadmap = useLiveQuery(() => db.roadmap.toArray(), []) ?? [];
@@ -38,6 +41,8 @@ export default function Dashboard() {
   const rmPct = roadmap.length ? Math.round(roadmap.reduce((a, r) => a + (r.status === 'Done' ? 100 : r.percent), 0) / roadmap.length) : 0;
   const dayPct = Math.round(((todays.length ? (todays.length - pending.length) / todays.length : 0) * 0.6 + Math.min(1, dsaToday / target) * 0.4) * 100);
   const q = quoteOfDay();
+  const pch = panchang(t), todayFest = festivalsOn(t).filter(f => f.kind !== 'vrat');
+  const focus = currentWeekFocus(roadmap);
 
   // Upcoming deadlines across modules (next 30 days)
   const deadlines = useMemo(() => {
@@ -70,7 +75,8 @@ export default function Dashboard() {
         <div className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full bg-white/10 blur-2xl" />
         <div className="relative flex flex-wrap items-center gap-5">
           <div className="min-w-0 flex-1">
-            <p className="text-sm text-white/70">{fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+            <p className="text-sm text-white/70">{fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · {pch.label.mr}</p>
+            {todayFest.length > 0 && <p className="mt-1 inline-block rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold">🪔 {todayFest.map(f => f.mr).join(' · ')}</p>}
             <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{greeting(s.name)} 👋 <span className="ml-1 rounded-full bg-white/15 px-2 py-0.5 align-middle text-xs font-semibold sm:hidden">{dayPct}% day score</span></h1>
             <p className="mt-2 max-w-2xl text-sm text-white/90 sm:text-base">{smartMessage({ dsaToday, dsaTarget: target, streak: cur, pending: pending.length, done: todays.length - pending.length, urgentExams: urgent.length })}</p>
             <form onSubmit={add} className="mt-4 flex max-w-xl gap-2">
@@ -91,6 +97,29 @@ export default function Dashboard() {
         <Link to="/exams"><Stat icon={<Landmark size={20} />} tone={urgent.length ? 'red' : 'green'} label="Govt exams" value={urgent.length ? `${urgent.length} closing` : `${eligible} eligible`} hint={`${exams.length} tracked`} /></Link>
         <Link to="/career"><Stat icon={<Route size={20} />} tone="blue" label="Career roadmap" value={`${rmPct}%`} hint={`${roadmap.filter(r => r.status === 'Done').length}/${roadmap.length} items`} /></Link>
       </div>
+
+      {studyDay && (
+        <Link to="/study" className="card mb-4 block p-4 transition hover:ring-1 hover:ring-brand-400">
+          <div className="muted text-xs font-semibold uppercase tracking-wide">{studyDay.date === today() ? 'Today’s study plan' : `Study plan starts ${fmtDate(studyDay.date)}`} · {studyDay.dayType} · {studyDay.phase}</div>
+          <div className="mt-1 flex flex-wrap gap-2 text-sm">
+            {studyDay.dsa && <span className="chip">DSA · {studyDay.dsa}</span>}
+            {studyDay.apt && <span className="chip">Aptitude · {studyDay.apt}</span>}
+            {!!studyDay.plan?.college && <span className="chip">College {studyDay.plan.college} h</span>}
+          </div>
+          <div className="muted mt-1 text-xs">{(studyDay.actual?.dsa || 0) + (studyDay.actual?.apt || 0) + (studyDay.actual?.college || 0)} / {(studyDay.plan?.dsa || 0) + (studyDay.plan?.apt || 0) + (studyDay.plan?.college || 0)} h logged · tap to log</div>
+        </Link>
+      )}
+      {focus?.week && (
+        <Link to="/career" className="card animate-in flex items-start gap-3 border-l-4 border-l-brand-500 p-4">
+          <Route size={22} className="mt-0.5 shrink-0 text-brand-500" />
+          <div className="min-w-0 flex-1">
+            <div className="muted text-xs font-semibold uppercase tracking-wide">This week’s focus · {focus.month.label} {focus.week.key}</div>
+            <div className="mt-0.5 font-semibold">{focus.week.text}</div>
+            <div className="muted mt-1 text-xs">Month goal: {focus.month.objective}</div>
+          </div>
+          <ArrowRight size={18} className="mt-1 shrink-0" />
+        </Link>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-3">
         <Card title="Today’s priorities" className="lg:col-span-2" action={<Link to="/tasks" className="text-xs font-semibold text-brand-600 dark:text-brand-400">All tasks <ArrowRight size={12} className="inline" /></Link>}>

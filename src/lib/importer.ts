@@ -56,6 +56,16 @@ export interface ImportResult { counts: Partial<Record<TableName, number>>; shee
 
 export async function importWorkbook(fileName: string, data: ArrayBuffer, opts: { overwrite?: boolean; asDataset?: boolean } = {}): Promise<ImportResult> {
   const sheets = readWorkbook(data);
+  if (sheets.some(s => s.name === 'Daily Challenge Tracker')) {
+    const { importPlanner } = await import('./study');
+    const nStudy = await importPlanner(data, fileName, opts.overwrite);
+    if (opts.asDataset !== false) {
+      const now = Date.now(), id = 'file:' + fileName, prev = await db.datasets.get(id);
+      await db.datasets.put({ id, name: fileName.replace(/\.[^.]+$/, ''), fileName, created: prev?.created ?? now, updated: now,
+        sheets: sheets.map(s => ({ name: s.name, columns: s.columns, rows: s.rows })) });
+    }
+    return { counts: { study: nStudy, datasets: 1 }, sheetsMapped: Object.fromEntries(sheets.map(s => [s.name, 'study plan'])) };
+  }
   const src = (s: ParsedSheet) => `xlsx:${fileName}:${s.name}`;
   const rid = (s: ParsedSheet, i: number | string) => `${fileName}:${s.name}:${i}`.replace(/\s+/g, '_');
   const out = { exams: [] as Exam[], examTracker: [] as { row: Row; s: ParsedSheet; i: number }[], eligibility: [] as { target: string; text: string }[],

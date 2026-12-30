@@ -22,7 +22,7 @@ const CORS_ORIGIN = process.env.CORS_ORIGIN || ''; // only needed if the fronten
 if (APP_PASSWORD.length < 8) throw new Error('APP_PASSWORD must be at least 8 characters');
 if (SESSION_SECRET.length < 32) throw new Error('SESSION_SECRET must be at least 32 characters (use: openssl rand -hex 32)');
 
-const TABLES = new Set(['tasks', 'dsa', 'dsaTopics', 'roadmap', 'jobs', 'exams', 'events', 'notes', 'research', 'goals', 'habits', 'datasets', 'settings']);
+const TABLES = new Set(['tasks', 'dsa', 'dsaTopics', 'roadmap', 'jobs', 'exams', 'events', 'notes', 'research', 'goals', 'habits', 'study', 'datasets', 'settings']);
 
 // Railway's private URL (*.railway.internal) and localhost don't use TLS; public proxy URLs do.
 const host = (() => { try { return new URL(DATABASE_URL).hostname; } catch { return ''; } })();
